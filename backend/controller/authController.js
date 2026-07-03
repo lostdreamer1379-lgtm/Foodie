@@ -37,3 +37,28 @@ exports.signup = catchAsyncErrors(async (req, res, next) => {  // ✅ 'res' not 
 
     sendToken(user, 200, res);  // ✅ 'res' is now correctly defined
 });
+
+exports.login = catchAsyncErrors(async (req, res, next) => {
+    const { email, password } = req.body;
+
+    // Check if email and password are entered by the user
+    if (!email || !password) {
+        return next(new ErrorHandler("Please enter email & password", 400));
+    }
+
+    // Find user in the database
+    const user = await User.findOne({ email }).select("+password");
+
+    if (!user) {
+        return next(new ErrorHandler("Invalid email or password", 401));
+    }
+
+    // Check if password is correct
+    const isPasswordMatched = await user.correctPassword(password, user.password);
+
+    if (!isPasswordMatched) {
+        return next(new ErrorHandler("Invalid email or password", 401));
+    }
+
+    sendToken(user, 200, res);
+}); 
