@@ -46,5 +46,46 @@ const userSchema = new mongoose.Schema({
         type: String,
         enum: ["user", "admin"],
         default: "user"
-    }
+    },
+    avatar: {
+        public_id:String,
+        url:String
+    },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    },
+
+    passwordResetToken: String,
+    passwordResetExpire: Date,
+    passwordChangedAt: Date
+},
+    {timestamps: true}
+);
+userSchema.pre("save", async function(){
+    if(!this.isModified("password")) return next();
+
+    this.password = await bcrypt.hash(this.password, 12);
+    this.passwordConfirm = undefined;
 })
+
+userSchema.methods.correctPassword = async function(enteredPassword, userPassword){
+    return await bcrypt.compare(enteredPassword, userPassword);
+}
+
+userSchema.methods.changePasswordAfter = function(JWTTimestamp){
+    if(this.passwordChangedAt){
+        const changedTimestamp = parseInt(this.passwordChangedAt.getTime()/1000, 10);
+        return JWTTimestamp < changedTimestamp;
+    }
+    return false;
+}
+
+userSchema.methods.getJWTToken = function(){
+    return jwt.sign({id:this._id}, process.env.JWT_SECRET, {
+        expiresIn: process.env.JWT_EXPIRE
+    });
+}
+
+module.exports = mongoose.model("User", userSchema);
+
